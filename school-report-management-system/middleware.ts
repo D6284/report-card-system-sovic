@@ -21,14 +21,20 @@ export async function middleware(req: NextRequest) {
     cookies: {
       getAll: () => req.cookies.getAll(),
       setAll: (list: { name: string; value: string; options: CookieOptions }[]) => {
-        list.forEach(({ name, value }) => req.cookies.set(name, value));
-        res = NextResponse.next({ request: req });
-        list.forEach(({ name, value, options }) => res.cookies.set(name, value, options));
+        const nextRes = NextResponse.next({ request: req });
+        list.forEach(({ name, value, options }) => nextRes.cookies.set(name, value, options));
+        res = nextRes;
       },
     },
   });
 
-  const { data: { user } } = await supabase.auth.getUser();
+  let user = null;
+  try {
+    const { data } = await supabase.auth.getUser();
+    user = data.user;
+  } catch {
+    user = null;
+  }
   if (!user && !open) return NextResponse.redirect(new URL('/login', req.url));
   if (user && path === '/login') return NextResponse.redirect(new URL('/dashboard', req.url));
   return res;

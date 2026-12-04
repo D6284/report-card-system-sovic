@@ -18,7 +18,13 @@ export const getSession = cache(async (): Promise<SessionInfo | null> => {
   if (local) return local;
 
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  let user = null;
+  try {
+    const { data } = await supabase.auth.getUser();
+    user = data.user;
+  } catch {
+    user = null;
+  }
   if (!user) return null;
 
   const [{ data: profile }, { data: membership }] = await Promise.all([
