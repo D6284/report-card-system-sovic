@@ -2,10 +2,11 @@ import type { NextRequest } from 'next/server';
 
 export const LOCAL_AUTH_COOKIE = 'local_auth_session';
 
-const ROLES = ['super_admin', 'school_admin', 'teacher'];
+const ROLES = ['super_admin', 'school_admin', 'principal', 'teacher'];
 
 export function isLocalAuthEnabled() {
-  return process.env.LOCAL_AUTH_ENABLED === 'true' || process.env.LOCAL_AUTH_ENABLED === '1';
+  return process.env.NODE_ENV !== 'production'
+    && (process.env.LOCAL_AUTH_ENABLED === 'true' || process.env.LOCAL_AUTH_ENABLED === '1');
 }
 
 export function localAuthConfigurationError(): string | null {

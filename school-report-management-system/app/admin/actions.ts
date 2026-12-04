@@ -196,7 +196,7 @@ export async function toggleStudentStatus(fd: FormData) {
 
   let errorMsg: string | null = null;
   try {
-    const sb = (local || isSupabaseAdminConfigured()) ? createAdminClient() : await createClient();
+    const sb = local ? createAdminClient() : await createClient();
     const { student, error: lookupError } = await findSchoolStudent(sb as any, s.schoolId, id, admissionNo);
     if (lookupError) {
       errorMsg = lookupError;
@@ -239,7 +239,7 @@ export async function deleteStudent(fd: FormData) {
 
   let errorMsg: string | null = null;
   try {
-    const sb = (local || isSupabaseAdminConfigured()) ? createAdminClient() : await createClient();
+    const sb = local ? createAdminClient() : await createClient();
     const { student, error: lookupError } = await findSchoolStudent(sb as any, s.schoolId, id, admissionNo);
     if (lookupError) {
       errorMsg = lookupError;

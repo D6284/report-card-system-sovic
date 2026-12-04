@@ -6,6 +6,6 @@ export default async function Dashboard() {
   const s = await getSession();
   if (!s) redirect('/login');
   if (s.role === 'super_admin') redirect('/super');
-  if (s.role === 'school_admin') redirect('/admin');
+  if (s.role === 'school_admin' || s.role === 'principal') redirect('/admin');
   redirect(s.isClassTeacher ? '/teacher/class' : '/teacher');
 }

@@ -25,10 +25,21 @@ create index if not exists result_calculation_runs_lookup_idx
 
 alter table public.result_calculation_runs enable row level security;
 
-create policy result_calculation_runs_admin_read
-  on public.result_calculation_runs
-  for select
-  using (public.is_school_admin(school_id));
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'result_calculation_runs'
+      and policyname = 'result_calculation_runs_admin_read'
+  ) then
+    execute 'create policy result_calculation_runs_admin_read
+      on public.result_calculation_runs
+      for select
+      using (public.is_school_admin(school_id))';
+  end if;
+end
+$$;
 
 -- Mark existing calculations as requiring recalculation after approved marks change.
 create or replace function public.invalidate_result_calculation_for_marks()

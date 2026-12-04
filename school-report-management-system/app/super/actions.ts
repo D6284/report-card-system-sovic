@@ -11,6 +11,7 @@ const schoolSchema = z.object({
   admin_name: z.string().trim().min(2).max(120),
   admin_email: z.string().trim().email(),
   admin_password: z.string().min(8).max(72),
+  admin_role: z.enum(['school_admin', 'principal']).default('school_admin'),
 });
 
 const back = (path: string, error?: string): never => redirect(error ? `${path}?error=${encodeURIComponent(error)}` : path);
@@ -42,7 +43,7 @@ export async function createSchool(fd: FormData) {
 
   const { error: profileError } = await admin.from('profiles').insert({ id: userId, full_name: d.admin_name });
   const { error: membershipError } = await admin.from('school_memberships').insert({
-    school_id: schoolId, user_id: userId, role: 'school_admin',
+    school_id: schoolId, user_id: userId, role: d.admin_role,
   });
   const { error: settingsError } = await admin.from('school_settings').insert({ school_id: schoolId });
   if (profileError || membershipError || settingsError) {

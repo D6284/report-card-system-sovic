@@ -16,7 +16,7 @@ export default async function SuperDashboard({ searchParams }: { searchParams: P
   ]);
 
   const adminsBySchool = new Map<string, string[]>();
-  (memberships ?? []).filter((m: any) => m.role === 'school_admin' && m.is_active).forEach((m: any) => {
+  (memberships ?? []).filter((m: any) => ['school_admin', 'principal'].includes(m.role) && m.is_active).forEach((m: any) => {
     adminsBySchool.set(m.school_id, [...(adminsBySchool.get(m.school_id) ?? []), m.profiles?.full_name ?? 'Administrator']);
   });
   const studentsBySchool = new Map<string, number>();
@@ -77,6 +77,7 @@ export default async function SuperDashboard({ searchParams }: { searchParams: P
             <div className="field"><label className="label" htmlFor="location">Location</label><input id="location" name="location" className="input" placeholder="City" /></div>
             <div className="field"><label className="label" htmlFor="admin_name">Administrator name</label><input id="admin_name" name="admin_name" required className="input" /></div>
             <div className="field"><label className="label" htmlFor="admin_email">Administrator email</label><input id="admin_email" name="admin_email" type="email" required className="input" placeholder="admin@school.edu" /></div>
+            <div className="field"><label className="label" htmlFor="admin_role">Account role</label><select id="admin_role" name="admin_role" className="input" defaultValue="school_admin"><option value="school_admin">School administrator</option><option value="principal">Principal</option></select></div>
             <div className="field sm:col-span-2 lg:col-span-3"><label className="label" htmlFor="admin_password">Temporary password</label><input id="admin_password" name="admin_password" type="password" minLength={8} required className="input" placeholder="At least 8 characters" /></div>
           </div>
           <div className="card-footer"><button className="btn btn-primary btn-sm" type="submit"><Plus className="h-4 w-4" aria-hidden="true" /> Create school</button></div>

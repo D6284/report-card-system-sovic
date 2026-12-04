@@ -5,7 +5,7 @@ import { decodeLocalSession, encodeLocalSession, isLocalAuthEnabled, localAuthCo
 
 export { isLocalAuthEnabled, localAuthConfigurationError, LOCAL_AUTH_COOKIE } from './local-token';
 
-const ROLES: AppRole[] = ['super_admin', 'school_admin', 'teacher'];
+const ROLES: AppRole[] = ['super_admin', 'school_admin', 'principal', 'teacher'];
 
 function enabled(value: string | undefined) {
   return value === 'true' || value === '1';
@@ -18,6 +18,7 @@ function getAccount(): SessionInfo & { email: string; password: string } {
   const userIds: Record<AppRole, string> = {
     super_admin: '00000000-0000-0000-0000-0000000000a1',
     school_admin: '00000000-0000-0000-0000-0000000000a2',
+    principal: '00000000-0000-0000-0000-0000000000a4',
     teacher: '00000000-0000-0000-0000-0000000000a3',
   };
   return {

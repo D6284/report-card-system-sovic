@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { readLocalSession } from './local';
 
-export type AppRole = 'super_admin' | 'school_admin' | 'teacher';
+export type AppRole = 'super_admin' | 'school_admin' | 'principal' | 'teacher';
 export interface SessionInfo {
   userId: string;
   role: AppRole;
@@ -66,7 +66,9 @@ export const getSession = cache(async (): Promise<SessionInfo | null> => {
 export async function requireRole(...roles: AppRole[]): Promise<SessionInfo> {
   const session = await getSession();
   if (!session) redirect('/login');
-  if (!roles.includes(session.role)) redirect('/dashboard');
+  if (!roles.includes(session.role) && !(session.role === 'principal' && roles.includes('school_admin'))) {
+    redirect('/dashboard');
+  }
   return session;
 }
 
