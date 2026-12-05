@@ -1,5 +1,10 @@
 type PublicConfig = { url: string; anonKey: string };
 
+const deploymentPublicConfig: PublicConfig = {
+  url: 'https://sasekvhjjiunynekrlfd.supabase.co',
+  anonKey: 'sb_publishable_gZvlt4QVbHIGlHOPTtW7Uw_0kMxXfyb',
+};
+
 function readLegacyKeyClaims(key: string) {
   if (!key.startsWith('eyJ')) return null;
   const segment = key.split('.')[1];
@@ -43,13 +48,14 @@ export function resolveSupabasePublicConfig(url: string | undefined, anonKey: st
 }
 
 export function resolveSupabasePublicConfigFromEnv(env: Record<string, string | undefined>) {
-  return resolveSupabasePublicConfig(
-    env.NEXT_PUBLIC_SUPABASE_URL || env.SUPABASE_URL,
-    env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-      || env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-      || env.SUPABASE_ANON_KEY
-      || env.SUPABASE_PUBLISHABLE_KEY,
-  );
+  const url = env.NEXT_PUBLIC_SUPABASE_URL || env.SUPABASE_URL;
+  const anonKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    || env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+    || env.SUPABASE_ANON_KEY
+    || env.SUPABASE_PUBLISHABLE_KEY;
+
+  if (!url && !anonKey) return deploymentPublicConfig;
+  return resolveSupabasePublicConfig(url, anonKey);
 }
 
 export function getSupabasePublicConfigIssue(config = SUPABASE_PUBLIC_CONFIG) {

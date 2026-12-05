@@ -3,7 +3,7 @@
 Status: school administration, teacher mark entry and review, results, and report-card generation are implemented.
 
 ## Setup (first run)
-1. Configure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local` and Vercel (the equivalent `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` aliases are also accepted). They must come from the same Supabase project; the publishable/anon key is public by design and remains subject to row-level security. Set `SUPABASE_SERVICE_ROLE_KEY` only as a private server-side variable for privileged operations. Never put it in a `NEXT_PUBLIC_*` variable.
+1. Configure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local` and Vercel (the equivalent `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` aliases are also accepted). If both public variables are absent, the deployment's existing public Supabase project settings are used as a fallback. These values are public by design and remain subject to row-level security. Set `SUPABASE_SERVICE_ROLE_KEY` only as a private server-side variable for privileged operations. Never put it in a `NEXT_PUBLIC_*` variable.
 2. Auth settings: disable public sign-ups (Authentication, Providers, Email, turn off "Allow new users to sign up").
 3. Inspect the existing migration history and schema before changing the database. Apply only unapplied migrations in numeric order (`001` through `010`); do not manually rerun migration files against a populated project.
 4. Install: `npm install` (config files tsconfig, next, tailwind and postcss are included).

@@ -21,19 +21,17 @@ test('public Supabase config requires explicit Vercel project settings', () => {
     url: 'https://new-project.supabase.co',
     anonKey: 'sb_secret_do-not-use-on-client',
   }), false);
-  assert.equal(isSupabasePublicConfigured(), isValidSupabasePublicConfig(resolveSupabasePublicConfig(
-    process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-      || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-      || process.env.SUPABASE_ANON_KEY
-      || process.env.SUPABASE_PUBLISHABLE_KEY,
-  )));
+  assert.equal(isSupabasePublicConfigured(), isValidSupabasePublicConfig(resolveSupabasePublicConfigFromEnv(process.env)));
   assert.deepEqual(resolveSupabasePublicConfigFromEnv({
     SUPABASE_URL: 'https://project-one.supabase.co/',
     SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_public-key',
   }), {
     url: 'https://project-one.supabase.co',
     anonKey: 'sb_publishable_public-key',
+  });
+  assert.deepEqual(resolveSupabasePublicConfigFromEnv({}), {
+    url: 'https://sasekvhjjiunynekrlfd.supabase.co',
+    anonKey: 'sb_publishable_gZvlt4QVbHIGlHOPTtW7Uw_0kMxXfyb',
   });
   assert.match(getSupabasePublicConfigIssue({ url: '', anonKey: '' }) ?? '', /NEXT_PUBLIC_SUPABASE_URL/);
   assert.match(getSupabasePublicConfigIssue({
