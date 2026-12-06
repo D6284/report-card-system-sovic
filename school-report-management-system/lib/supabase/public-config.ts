@@ -1,6 +1,6 @@
 const deploymentPublicConfig = {
-  url: 'https://sasekvhjjiunynekrlfd.supabase.co',
-  anonKey: 'sb_publishable_gZvlt4QVbHIGlHOPTtW7Uw_0kMxXfyb',
+  url: 'https://qafhpmcaznceiohjxztm.supabase.co',
+  anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFhZmhwbWNhem5jZWlvaGp4enRtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzNDAxMzMsImV4cCI6MjExMTkxNjEzM30.m2aBPA4lLM-5iU7ltwjjng6AONeBZzhXnRpK0sh0TcI',
 };
 
 type PublicConfig = { url: string; anonKey: string };

@@ -6,7 +6,7 @@ test('public Supabase config falls back to committed config but prefers valid en
   const fallback = resolveSupabasePublicConfig(undefined, undefined);
   assert.equal(isSupabasePublicConfigured(), true);
   assert.match(fallback.url, /^https:\/\/[a-z0-9-]+\.supabase\.co$/);
-  assert.match(fallback.anonKey, /^sb_publishable_/);
+  assert.ok(fallback.anonKey.length > 20);
   assert.deepEqual(resolveSupabasePublicConfig('https://new-project.supabase.co', undefined), fallback);
   const env = resolveSupabasePublicConfig('https://abc123.supabase.co', 'sb_publishable_abcdefghijklmnopqrstuvwxyz');
   assert.deepEqual(env, { url: 'https://abc123.supabase.co', anonKey: 'sb_publishable_abcdefghijklmnopqrstuvwxyz' });
