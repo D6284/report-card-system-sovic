@@ -1,0 +1,13 @@
+{
+  "name": "SOVIC Report Card System",
+  "short_name": "SOVIC Reports",
+  "description": "School report card management with offline draft support.",
+  "start_url": "/login",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0b1220",
+  "icons": [
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

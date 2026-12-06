@@ -3,9 +3,9 @@ import { headers } from 'next/headers';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import { isSupabasePublicConfigured, SUPABASE_SETUP_MESSAGE } from '@/lib/supabase/config';
+import { getSupabaseSetupMessage, isSupabasePublicConfigured, SUPABASE_SETUP_MESSAGE } from '@/lib/supabase/config';
 import { isSupabaseAdminConfigured } from '@/lib/supabase/admin';
-import { isLocalAuthEnabled, localAuthConfigurationError, LOCAL_AUTH_COOKIE, verifyLocalCredentials, writeLocalSession } from '@/lib/auth/local';
+import { getConfiguredAdminEmail, getConfiguredAdminPassword, isDirectAdminAccessEnabled, isLocalAuthEnabled, localAuthConfigurationError, LOCAL_AUTH_COOKIE, matchesConfiguredAdminCredentials, provisionConfiguredAdminSession, writeLocalSession } from '@/lib/auth/local';
 
 function siteOrigin(hostValue: string | null, protoValue: string | null) {
   if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL;
@@ -14,30 +14,41 @@ function siteOrigin(hostValue: string | null, protoValue: string | null) {
 }
 
 export async function signIn(fd: FormData) {
-  const email = String(fd.get('email') ?? '').trim();
-  const password = String(fd.get('password') ?? '');
-  if (!email || !password) redirect('/login?error=Email%20and%20password%20are%20required');
-  if (isLocalAuthEnabled()) {
+  // Passwordless admin mode: always open admin dashboard.
+  if (isDirectAdminAccessEnabled()) {
     const configError = localAuthConfigurationError();
     if (configError) redirect(`/login?error=${encodeURIComponent(configError)}`);
     if (!isSupabaseAdminConfigured()) {
       redirect('/login?error=Set%20the%20server-only%20SUPABASE_SERVICE_ROLE_KEY%20in%20the%20hosting%20environment');
     }
-    const session = verifyLocalCredentials(email, password);
-    if (session) {
+    try {
+      const session = await provisionConfiguredAdminSession();
       await writeLocalSession(session);
-      redirect('/dashboard');
+    } catch (e: any) {
+      redirect(`/login?error=${encodeURIComponent(e?.message ?? 'Unable to start admin session')}`);
     }
+    redirect('/dashboard');
   }
-  if (!isSupabasePublicConfigured()) redirect(`/login?error=${encodeURIComponent(SUPABASE_SETUP_MESSAGE)}`);
+
+  const email = String(fd.get('email') ?? '').trim();
+  const password = String(fd.get('password') ?? '');
+  if (!email || !password) redirect('/login?error=Email%20and%20password%20are%20required');
+
+  if (!isSupabasePublicConfigured()) redirect(`/login?error=${encodeURIComponent(getSupabaseSetupMessage())}`);
 
   (await cookies()).delete(LOCAL_AUTH_COOKIE);
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) redirect('/login?error=Invalid%20email%20or%20password');
+  if (error) {
+    const msg = /invalid api key/i.test(error.message)
+      ? 'Supabase connection error: invalid API key. Check that NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY belong to the same Supabase project.'
+      : 'Invalid email or password';
+    redirect(`/login?error=${encodeURIComponent(msg)}`);
+  }
 
   const { data: { user } } = await supabase.auth.getUser();
-  const { data: profile } = await supabase.from('profiles').select('is_active').eq('id', user!.id).maybeSingle();
+  if (!user) redirect('/login?error=Unable%20to%20load%20user%20session');
+  const { data: profile } = await supabase.from('profiles').select('is_active').eq('id', user.id).maybeSingle();
   if (profile && !profile.is_active) {
     await supabase.auth.signOut();
     redirect('/login?error=This%20account%20is%20inactive');

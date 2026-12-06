@@ -51,11 +51,14 @@ function parse<T>(schema: ZodSchema<T>, fd: FormData, path: string): T {
 
 export async function createClass(fd: FormData) {
   const s = await requireRole('school_admin'); const d = parse(S.classSchema, fd, '/admin/classes');
-  if (isLocalAuthEnabled()) {
+  const useAdmin = isLocalAuthEnabled() && isSupabaseAdminConfigured();
+  const useLocalOnly = isLocalAuthEnabled() && !isSupabaseAdminConfigured();
+  if (useLocalOnly) {
     await addLocalClass(d.name, d.stream ?? '');
     revalidatePath('/admin/classes'); back('/admin/classes');
   }
-  const { error } = await (await createClient()).from('classes').insert({ school_id: s.schoolId, name: d.name, stream: d.stream ?? null });
+  const sb = useAdmin ? createAdminClient() : await createClient();
+  const { error } = await sb.from('classes').insert({ school_id: s.schoolId, name: d.name, stream: d.stream ?? null });
   revalidatePath('/admin/classes'); back('/admin/classes', error?.message);
 }
 export async function assignClassTeacher(fd: FormData) {
@@ -90,13 +93,13 @@ export async function deleteClass(fd: FormData) {
 
 export async function createSubject(fd: FormData) {
   const s = await requireRole('school_admin'); const d = parse(S.subjectSchema, fd, '/admin/subjects');
-  const sb = isLocalAuthEnabled() ? createAdminClient() : await createClient();
+  const sb = (isLocalAuthEnabled() && isSupabaseAdminConfigured()) ? createAdminClient() : await createClient();
   const { error } = await sb.from('subjects').insert({ school_id: s.schoolId, name: d.name, code: d.code ?? null });
   revalidatePath('/admin/subjects'); back('/admin/subjects', error?.message);
 }
 export async function createGroup(fd: FormData) {
   const s = await requireRole('school_admin'); const d = parse(S.nameSchema, fd, '/admin/subjects');
-  const sb = isLocalAuthEnabled() ? createAdminClient() : await createClient();
+  const sb = (isLocalAuthEnabled() && isSupabaseAdminConfigured()) ? createAdminClient() : await createClient();
   const { error } = await sb.from('subject_groups').insert({ school_id: s.schoolId, name: d.name, display_order: d.display_order });
   revalidatePath('/admin/subjects'); back('/admin/subjects', error?.message);
 }
@@ -104,7 +107,7 @@ export async function deleteSubject(fd: FormData) {
   const s = await requireSchoolSession('school_admin');
   const id = String(fd.get('id') ?? '');
   if (!id) back('/admin/subjects', 'Missing subject');
-  const sb = isLocalAuthEnabled() ? createAdminClient() : await createClient();
+  const sb = (isLocalAuthEnabled() && isSupabaseAdminConfigured()) ? createAdminClient() : await createClient();
   const { count } = await sb.from('class_subjects').select('id', { count: 'exact', head: true }).eq('subject_id', id).eq('school_id', s.schoolId);
   if ((count ?? 0) > 0) back('/admin/subjects', 'Remove class assignments before deleting this subject');
   const { error } = await sb.from('subjects').delete().eq('id', id).eq('school_id', s.schoolId);
@@ -113,7 +116,7 @@ export async function deleteSubject(fd: FormData) {
 
 export async function assignSubject(fd: FormData) {
   const s = await requireRole('school_admin'); const d = parse(S.classSubjectSchema, fd, '/admin/subjects');
-  const sb = isLocalAuthEnabled() ? createAdminClient() : await createClient();
+  const sb = (isLocalAuthEnabled() && isSupabaseAdminConfigured()) ? createAdminClient() : await createClient();
   const { error } = await sb.from('class_subjects').insert({ school_id: s.schoolId, ...d, group_id: d.group_id ?? null });
   revalidatePath('/admin/subjects'); back('/admin/subjects', error?.message);
 }

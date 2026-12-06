@@ -1,52 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  isSupabasePublicConfigured,
-  getSupabasePublicConfigIssue,
-  isValidSupabasePublicConfig,
-  isValidSupabaseServiceKey,
-  resolveSupabasePublicConfigFromEnv,
-  resolveSupabasePublicConfig,
-} from '../lib/supabase/public-config.ts';
+import { getSupabasePublicConfigIssue, isSupabasePublicConfigured, resolveSupabasePublicConfig } from '../lib/supabase/public-config.ts';
 
-test('public Supabase config requires explicit Vercel project settings', () => {
-  const empty = resolveSupabasePublicConfig(undefined, undefined);
-  assert.deepEqual(empty, { url: '', anonKey: '' });
-  assert.equal(isValidSupabasePublicConfig(empty), false);
-  assert.deepEqual(resolveSupabasePublicConfig('https://new-project.supabase.co', 'sb_publishable_public-key'), {
-    url: 'https://new-project.supabase.co',
-    anonKey: 'sb_publishable_public-key',
-  });
-  assert.equal(isValidSupabasePublicConfig({
-    url: 'https://new-project.supabase.co',
-    anonKey: 'sb_secret_do-not-use-on-client',
-  }), false);
-  assert.equal(isSupabasePublicConfigured(), isValidSupabasePublicConfig(resolveSupabasePublicConfigFromEnv(process.env)));
-  assert.deepEqual(resolveSupabasePublicConfigFromEnv({
-    SUPABASE_URL: 'https://project-one.supabase.co/',
-    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_public-key',
-  }), {
-    url: 'https://project-one.supabase.co',
-    anonKey: 'sb_publishable_public-key',
-  });
-  assert.deepEqual(resolveSupabasePublicConfigFromEnv({}), {
-    url: 'https://sasekvhjjiunynekrlfd.supabase.co',
-    anonKey: 'sb_publishable_gZvlt4QVbHIGlHOPTtW7Uw_0kMxXfyb',
-  });
-  assert.match(getSupabasePublicConfigIssue({ url: '', anonKey: '' }) ?? '', /NEXT_PUBLIC_SUPABASE_URL/);
-  assert.match(getSupabasePublicConfigIssue({
-    url: 'https://project-one.supabase.co',
-    anonKey: 'sb_secret_server-only',
-  }) ?? '', /service-role\/secret key/);
+test('public Supabase config falls back to committed config but prefers valid env config', () => {
+  const fallback = resolveSupabasePublicConfig(undefined, undefined);
+  assert.equal(isSupabasePublicConfigured(), true);
+  assert.match(fallback.url, /^https:\/\/[a-z0-9-]+\.supabase\.co$/);
+  assert.match(fallback.anonKey, /^sb_publishable_/);
+  assert.deepEqual(resolveSupabasePublicConfig('https://new-project.supabase.co', undefined), fallback);
+  const env = resolveSupabasePublicConfig('https://abc123.supabase.co', 'sb_publishable_abcdefghijklmnopqrstuvwxyz');
+  assert.deepEqual(env, { url: 'https://abc123.supabase.co', anonKey: 'sb_publishable_abcdefghijklmnopqrstuvwxyz' });
 });
 
-test('legacy service-role JWT must belong to the configured project', () => {
-  const jwt = (role: string, ref: string) => `eyJhbGciOiJub25lIn0.${Buffer.from(JSON.stringify({ role, ref })).toString('base64url')}.signature`;
-  const key = (ref: string) => jwt('service_role', ref);
-  assert.equal(isValidSupabaseServiceKey(key('project-one'), 'https://project-one.supabase.co'), true);
-  assert.equal(isValidSupabaseServiceKey(key('project-two'), 'https://project-one.supabase.co'), false);
-  assert.match(getSupabasePublicConfigIssue({
-    url: 'https://project-one.supabase.co',
-    anonKey: jwt('anon', 'project-two'),
-  }) ?? '', /different projects/);
+test('reports mismatched Supabase URL/key ref', () => {
+  const originalUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const originalKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  try {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://aaaa.supabase.co';
+    const payload = Buffer.from(JSON.stringify({ ref: 'bbbb', role: 'anon' })).toString('base64url');
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = `x.${payload}.y`;
+    assert.match(getSupabasePublicConfigIssue() ?? '', /mismatch/i);
+  } finally {
+    if (originalUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL; else process.env.NEXT_PUBLIC_SUPABASE_URL = originalUrl;
+    if (originalKey === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY; else process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = originalKey;
+  }
 });

@@ -2,34 +2,46 @@ import type { NextRequest } from 'next/server';
 
 export const LOCAL_AUTH_COOKIE = 'local_auth_session';
 
-const ROLES = ['super_admin', 'school_admin', 'principal', 'teacher'];
+const ROLES = ['super_admin', 'school_admin', 'teacher'];
+
+export function getConfiguredAdminEmail() {
+  return (process.env.ADMIN_EMAIL ?? process.env.LOCAL_AUTH_EMAIL ?? '').trim().toLowerCase();
+}
+
+export function getConfiguredAdminPassword() {
+  return process.env.ADMIN_PASSWORD ?? process.env.LOCAL_AUTH_PASSWORD ?? '';
+}
 
 export function isLocalAuthEnabled() {
-  return process.env.NODE_ENV !== 'production'
-    && (process.env.LOCAL_AUTH_ENABLED === 'true' || process.env.LOCAL_AUTH_ENABLED === '1');
+  const flag = process.env.LOCAL_AUTH_ENABLED;
+  if (flag === 'true' || flag === '1') return true;
+  if (flag === 'false' || flag === '0') return false;
+  return Boolean(getConfiguredAdminEmail() || getConfiguredAdminPassword());
+}
+
+export function isDirectAdminAccessEnabled() {
+  const v = process.env.ADMIN_DIRECT_ACCESS;
+  if (v === 'false' || v === '0') return false;
+  return true;
 }
 
 export function localAuthConfigurationError(): string | null {
-  if (process.env.NODE_ENV !== 'production' || !isLocalAuthEnabled()) return null;
-
-  if (!process.env.LOCAL_AUTH_EMAIL?.includes('@')) return 'Set a valid LOCAL_AUTH_EMAIL in the hosting environment.';
-  if (!process.env.LOCAL_AUTH_PASSWORD || process.env.LOCAL_AUTH_PASSWORD.length < 16) {
-    return 'Set a unique LOCAL_AUTH_PASSWORD of at least 16 characters in the hosting environment.';
+  // Direct passwordless admin mode: only require server-side secrets/keys needed for secure session + DB link.
+  const secretValue = process.env.LOCAL_AUTH_SECRET ?? process.env.ADMIN_SESSION_SECRET ?? '';
+  const schoolId = process.env.LOCAL_AUTH_SCHOOL_ID ?? '';
+  const role = process.env.LOCAL_AUTH_ROLE ?? 'school_admin';
+  if (process.env.NODE_ENV === 'production') {
+    if (secretValue.length < 32) return 'Set a random LOCAL_AUTH_SECRET (or ADMIN_SESSION_SECRET) of at least 32 characters in the hosting environment.';
+    if (schoolId && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(schoolId)) {
+      return 'LOCAL_AUTH_SCHOOL_ID must be a valid school UUID when provided.';
+    }
   }
-  if (!process.env.LOCAL_AUTH_SECRET || process.env.LOCAL_AUTH_SECRET.length < 32) {
-    return 'Set a random LOCAL_AUTH_SECRET of at least 32 characters in the hosting environment.';
-  }
-  if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(process.env.LOCAL_AUTH_SCHOOL_ID ?? '')) {
-    return 'Set LOCAL_AUTH_SCHOOL_ID to the UUID of an existing school workspace.';
-  }
-  if ((process.env.LOCAL_AUTH_ROLE ?? 'school_admin') !== 'school_admin') {
-    return 'Production local sign-in is restricted to the school_admin role.';
-  }
+  if (role !== 'school_admin') return 'Production admin sign-in is restricted to the school_admin role.';
   return null;
 }
 
 function secret() {
-  return process.env.LOCAL_AUTH_SECRET ?? (process.env.NODE_ENV === 'production' ? '' : 'local-auth-dev-secret-change-me');
+  return process.env.LOCAL_AUTH_SECRET ?? process.env.ADMIN_SESSION_SECRET ?? (process.env.NODE_ENV === 'production' ? '' : 'local-auth-dev-secret-change-me');
 }
 
 function toBase64Url(bytes: Uint8Array) {

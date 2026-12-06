@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, CheckCircle2, Loader2, Save, Search, Send } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Loader2, Save, Search, Send, WifiOff } from 'lucide-react';
 import { saveMarks } from '../../../actions';
 import { validateMark } from '@/lib/calculations/engine';
 
@@ -12,12 +12,42 @@ export default function MarksTable({ classSubjectId, sequenceId, max, rows, stat
   classSubjectId: string; sequenceId: string; max: number; rows: Row[]; status: string; submittedAt: string | null; locked: boolean;
 }) {
   const router = useRouter();
+  const draftKey = `sovic:marks:${classSubjectId}:${sequenceId}`;
   const [data, setData] = useState<Row[]>(rows);
   const [q, setQ] = useState('');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [dirty, setDirty] = useState(false);
   const [pending, start] = useTransition();
+  const [online, setOnline] = useState(true);
   const refs = useRef<(HTMLInputElement | null)[]>([]);
+
+  useEffect(() => {
+    setOnline(navigator.onLine);
+    const on = () => setOnline(true);
+    const off = () => setOnline(false);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
+  }, []);
+
+  useEffect(() => {
+    if (locked) return;
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as { rows?: Row[] };
+      if (!Array.isArray(saved.rows)) return;
+      const byId = new Map(saved.rows.map((r) => [r.enrollmentId, r]));
+      let restored = 0;
+      setData((current) => current.map((r) => {
+        const d = byId.get(r.enrollmentId);
+        if (!d) return r;
+        if (d.value !== r.value || d.state !== r.state || d.remark !== r.remark) { restored++; return { ...r, state: d.state, value: d.value, remark: d.remark }; }
+        return r;
+      }));
+      if (restored > 0) setMsg({ ok: true, text: `Restored a local draft for ${restored} student(s). It will sync when you save/submit.` });
+    } catch { /* ignore bad draft */ }
+  }, [draftKey, locked]);
 
   const parse = (r: Row) => (r.state !== 'entered' && r.state !== 'missing' ? null : r.value.trim() === '' ? null : Number(r.value.replace(',', '.')));
   const errors = useMemo(() => data.map((r) => {
@@ -40,25 +70,44 @@ export default function MarksTable({ classSubjectId, sequenceId, max, rows, stat
     };
   }
 
+  function persistLocal() {
+    try { localStorage.setItem(draftKey, JSON.stringify({ savedAt: new Date().toISOString(), rows: data })); } catch { /* ignore */ }
+  }
+
   function run(submit: boolean) {
     if (invalid) return setMsg({ ok: false, text: 'Fix the highlighted marks first.' });
     if (submit && missing) return setMsg({ ok: false, text: `${missing} mark(s) missing. Enter them or mark the student Not assessed / Exempted.` });
     if (submit && !confirm('Submit all marks for approval? You cannot edit them while pending.')) return;
+    if (!navigator.onLine) {
+      persistLocal();
+      setDirty(false);
+      setMsg({ ok: true, text: submit ? 'No internet connection. Draft saved on this device; submit again after reconnecting.' : 'No internet connection. Draft saved on this device.' });
+      return;
+    }
     start(async () => {
       const r = await saveMarks(payload(), submit);
       if (r.ok) {
+        try { localStorage.removeItem(draftKey); } catch { /* ignore */ }
         setDirty(false);
-        setMsg({ ok: true, text: submit ? 'Submitted for approval.' : `Draft saved (${r.saved} students).` });
+        setMsg({ ok: true, text: submit ? 'Submitted for approval.' : `Draft saved to database (${r.saved} students).` });
         if (submit) router.refresh();
-      } else setMsg({ ok: false, text: r.error });
+      } else {
+        persistLocal();
+        setMsg({ ok: false, text: `${r.error} A local draft was kept on this device.` });
+      }
     });
   }
 
   useEffect(() => {
-    if (!dirty || locked || invalid) return;
+    if (!dirty || locked) return;
+    try { localStorage.setItem(draftKey, JSON.stringify({ savedAt: new Date().toISOString(), rows: data })); } catch { /* ignore */ }
+  }, [data, dirty, draftKey, locked]);
+
+  useEffect(() => {
+    if (!dirty || locked || invalid || !online) return;
     const t = setTimeout(() => run(false), 2500);
     return () => clearTimeout(t);
-  }, [data]); // eslint-disable-line
+  }, [data, online]); // eslint-disable-line
 
   const update = (i: number, patch: Partial<Row>) => {
     setData((d) => d.map((r, k) => (k === i ? { ...r, ...patch } : r)));
@@ -76,7 +125,7 @@ export default function MarksTable({ classSubjectId, sequenceId, max, rows, stat
             <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
               <span className="badge badge-neutral">Status: {status === 'submitted' ? 'pending approval' : status}</span>
               <span className="font-semibold text-slate-800">{entered}/{data.length} entered</span>
-              <span className="text-xs text-slate-500">· Max {max}{submittedAt && ` · submitted ${new Date(submittedAt).toLocaleDateString()}`}</span>
+              <span className="text-xs text-slate-500">Max {max}{submittedAt && ` � submitted ${new Date(submittedAt).toLocaleDateString()}`}</span>
               {dirty && <span className="badge badge-warning">Unsaved changes</span>}
             </div>
             <div className="h-1.5 w-full max-w-sm overflow-hidden rounded-full bg-slate-100">
@@ -90,6 +139,12 @@ export default function MarksTable({ classSubjectId, sequenceId, max, rows, stat
         </div>
       </div>
 
+      {!online && (
+        <div className="alert alert-warning animate-in" role="status">
+          <WifiOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Offline mode: marks are saved on this device. Reconnect and click Save/Submit to sync to Supabase.</span>
+        </div>
+      )}
       {msg && (
         <div className={`alert ${msg.ok ? 'alert-success' : 'alert-error'} animate-in`} role="status">
           {msg.ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> : <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />}
@@ -136,11 +191,11 @@ export default function MarksTable({ classSubjectId, sequenceId, max, rows, stat
         <div className="sticky bottom-3 z-20 flex flex-wrap gap-3 rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-lg backdrop-blur">
           <button disabled={pending} onClick={() => run(false)} className="btn btn-secondary flex-1">
             {pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Save className="h-4 w-4" aria-hidden="true" />}
-            {pending ? 'Saving…' : 'Save draft'}
+            {pending ? 'Saving...' : (online ? 'Save draft' : 'Save draft locally')}
           </button>
           <button disabled={pending} onClick={() => run(true)} className="btn btn-primary flex-1">
             {pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />}
-            {pending ? 'Submitting…' : 'Submit for approval'}
+            {pending ? 'Submitting...' : 'Submit for approval'}
           </button>
         </div>
       )}
