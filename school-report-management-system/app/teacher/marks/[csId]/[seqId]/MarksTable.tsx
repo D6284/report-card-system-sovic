@@ -107,7 +107,7 @@ export default function MarksTable({ classSubjectId, sequenceId, max, rows, stat
     if (!dirty || locked || invalid || !online) return;
     const t = setTimeout(() => run(false), 2500);
     return () => clearTimeout(t);
-  }, [data, online]); // eslint-disable-line
+  }, [data, online]);
 
   const update = (i: number, patch: Partial<Row>) => {
     setData((d) => d.map((r, k) => (k === i ? { ...r, ...patch } : r)));
@@ -125,7 +125,7 @@ export default function MarksTable({ classSubjectId, sequenceId, max, rows, stat
             <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
               <span className="badge badge-neutral">Status: {status === 'submitted' ? 'pending approval' : status}</span>
               <span className="font-semibold text-slate-800">{entered}/{data.length} entered</span>
-              <span className="text-xs text-slate-500">Max {max}{submittedAt && ` · submitted ${new Date(submittedAt).toLocaleDateString()}`}</span>
+              <span className="text-xs text-slate-500">Max {max}{submittedAt && ` | submitted ${new Date(submittedAt).toLocaleDateString()}`}</span>
               {dirty && <span className="badge badge-warning">Unsaved changes</span>}
             </div>
             <div className="h-1.5 w-full max-w-sm overflow-hidden rounded-full bg-slate-100">
