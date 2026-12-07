@@ -63,17 +63,31 @@ export const getSession = cache(async (): Promise<SessionInfo | null> => {
   };
 });
 
+export function portalForRole(role: AppRole): string {
+  if (role === 'super_admin') return '/super-admin/dashboard';
+  if (role === 'school_admin' || role === 'principal') return '/admin/dashboard';
+  return '/teacher/dashboard';
+}
+
 export async function requireRole(...roles: AppRole[]): Promise<SessionInfo> {
   const session = await getSession();
   if (!session) redirect('/login');
-  if (!roles.includes(session.role) && !(session.role === 'principal' && roles.includes('school_admin'))) {
-    redirect('/dashboard');
-  }
+  if (session.role === 'super_admin') return session;
+  if (session.role === 'principal' && roles.includes('school_admin')) return session;
+  if (!roles.includes(session.role)) redirect(portalForRole(session.role));
   return session;
 }
 
 export async function requireSchoolSession(...roles: Exclude<AppRole, 'super_admin'>[]): Promise<SessionInfo & { schoolId: string }> {
   const session = await requireRole(...roles);
-  if (!session.schoolId) redirect('/dashboard');
+  if (!session.schoolId) redirect(portalForRole(session.role));
   return session as SessionInfo & { schoolId: string };
+}
+
+export async function requireAdmin(...roles: AppRole[]): Promise<SessionInfo> {
+  return requireRole('super_admin', 'school_admin', 'principal', ...roles);
+}
+
+export async function requireTeacher(): Promise<SessionInfo> {
+  return requireRole('teacher');
 }

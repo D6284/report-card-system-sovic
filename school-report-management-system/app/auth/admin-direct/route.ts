@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
   try {
     const session = await provisionConfiguredAdminSession();
     await writeLocalSession(session);
-    return NextResponse.redirect(`${origin}/dashboard`);
+    return NextResponse.redirect(`${origin}/admin/dashboard`);
   } catch (e: any) {
     return NextResponse.redirect(`${origin}/login?error=${encodeURIComponent(e?.message ?? 'Unable to start admin session')}`);
   }

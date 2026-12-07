@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { getSupabaseSetupMessage, isSupabasePublicConfigured, SUPABASE_SETUP_MESSAGE } from '@/lib/supabase/config';
 import { isSupabaseAdminConfigured } from '@/lib/supabase/admin';
-import { getConfiguredAdminEmail, getConfiguredAdminPassword, isDirectAdminAccessEnabled, isLocalAuthEnabled, localAuthConfigurationError, LOCAL_AUTH_COOKIE, matchesConfiguredAdminCredentials, provisionConfiguredAdminSession, writeLocalSession } from '@/lib/auth/local';
+import { isLocalAuthEnabled, localAuthConfigurationError, LOCAL_AUTH_COOKIE, writeLocalSession } from '@/lib/auth/local';
 
 function siteOrigin(hostValue: string | null, protoValue: string | null) {
   if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL;
@@ -14,22 +14,6 @@ function siteOrigin(hostValue: string | null, protoValue: string | null) {
 }
 
 export async function signIn(fd: FormData) {
-  // Passwordless admin mode: always open admin dashboard.
-  if (isDirectAdminAccessEnabled()) {
-    const configError = localAuthConfigurationError();
-    if (configError) redirect(`/login?error=${encodeURIComponent(configError)}`);
-    if (!isSupabaseAdminConfigured()) {
-      redirect('/login?error=Set%20the%20server-only%20SUPABASE_SERVICE_ROLE_KEY%20in%20the%20hosting%20environment');
-    }
-    try {
-      const session = await provisionConfiguredAdminSession();
-      await writeLocalSession(session);
-    } catch (e: any) {
-      redirect(`/login?error=${encodeURIComponent(e?.message ?? 'Unable to start admin session')}`);
-    }
-    redirect('/dashboard');
-  }
-
   const email = String(fd.get('email') ?? '').trim();
   const password = String(fd.get('password') ?? '');
   if (!email || !password) redirect('/login?error=Email%20and%20password%20are%20required');
