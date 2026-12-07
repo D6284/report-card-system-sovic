@@ -1,9 +1,10 @@
-import { TrendingUp } from 'lucide-react';
+import { TrendingUp, Download } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requireSchoolSession } from '@/lib/auth/session';
 import { isLocalAuthEnabled } from '@/lib/auth/local';
 import AnalyticsCharts from './AnalyticsCharts';
+import { DownloadAnalytics } from './DownloadAnalytics';
 import { PageHeading, SectionCard, StatCard } from '../../components/ui';
 import { resolveClasses, resolveYears } from '@/lib/local-preview';
 import { buildClassReports } from '@/lib/results/build-report';
@@ -17,11 +18,12 @@ export default async function AnalyticsPage({ searchParams }: {
   const session = await requireSchoolSession('school_admin');
   const sb = isLocalAuthEnabled() ? createAdminClient() : await createClient();
 
-  const [{ data: classRows }, { data: yearRows }, { data: subjects }, { data: settings }] = await Promise.all([
+  const [{ data: classRows }, { data: yearRows }, { data: subjects }, { data: settings }, { data: school }] = await Promise.all([
     sb.from('classes').select('id,name,stream').eq('school_id', session.schoolId).order('name'),
     sb.from('academic_years').select('id,name,is_current').eq('school_id', session.schoolId).order('name', { ascending: false }),
     sb.from('subjects').select('id,name').eq('school_id', session.schoolId).eq('is_active', true).order('name'),
         sb.from('school_settings').select('passing_average').eq('school_id', session.schoolId).maybeSingle(),
+    sb.from('schools').select('name').eq('id', session.schoolId).maybeSingle(),
   ]);
   const classes = await resolveClasses(classRows);
   const years = await resolveYears(yearRows);
@@ -33,6 +35,7 @@ export default async function AnalyticsPage({ searchParams }: {
   const termNo = [1, 2, 3].includes(Number(params.term)) ? Number(params.term) : 3;
   const subjectId = params.subject_id && subjects?.some((s) => s.id === params.subject_id) ? params.subject_id : '';
   const passing = Number(settings?.passing_average ?? 10);
+  const schoolName = school?.name ?? 'School';
 
   let termRows: any[] = [];
   let allEnrollments: any[] = [];
@@ -263,6 +266,22 @@ export default async function AnalyticsPage({ searchParams }: {
           </ul>
         </SectionCard>
       </div>
+
+      <DownloadAnalytics
+        school={schoolName}
+        classId={classId}
+        yearId={yearId}
+        termNo={termNo}
+        subjectId={subjectId}
+        passing={passing}
+        statCards={statCards}
+        subjectData={subjectData}
+        passFailData={passFailData}
+        trendData={trendData}
+        ranked={ranked.map((r) => ({ name: studentName.get(enrollmentStudent.get(r.enrollment_id) ?? '') ?? 'Student', average: r.average }))}
+        passPercent={passPercent}
+        classAverage={classAverage}
+      />
     </div>
   );
 }
