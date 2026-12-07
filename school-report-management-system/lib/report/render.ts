@@ -151,7 +151,7 @@ function renderPage(d: ReportCardData, plan: LayoutPlan): string {
     PRINCIPAL
     <div style="position:absolute;left:0;right:0;bottom:1mm">
       <div style="border-top:0.3mm solid #222;width:100%;margin-bottom:2mm"></div>
-      <div style="font-size:7.5pt;font-weight:bold;line-height:1.2">L.N DESMOND NEGEK</div>
+      <div style="font-size:7.5pt;font-weight:bold;line-height:1.2">FORSAC DESMOND</div>
     </div>
     ${d.signatureSrc ? `<img src="${d.signatureSrc}" style="height:6mm;width:70%;object-fit:contain;position:absolute;bottom:5mm;left:15%"/>` : ''}
     ${d.discipline.principalRemark ? `<div style="font-weight:normal;font-size:6.5pt;line-height:1.1;padding:0 1mm;margin-top:1mm">${esc(d.discipline.principalRemark)}</div>` : ''}
