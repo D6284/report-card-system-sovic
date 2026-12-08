@@ -1,4 +1,4 @@
-import { TrendingUp, Download } from 'lucide-react';
+import { TrendingUp } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requireSchoolSession } from '@/lib/auth/session';
@@ -274,7 +274,7 @@ export default async function AnalyticsPage({ searchParams }: {
         termNo={termNo}
         subjectId={subjectId}
         passing={passing}
-        statCards={statCards}
+        statCards={statCards.map(({ label, value }) => ({ label, value }))}
         subjectData={subjectData}
         passFailData={passFailData}
         trendData={trendData}
